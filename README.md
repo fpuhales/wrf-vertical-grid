@@ -8,10 +8,11 @@ Interactive calculator for the vertical level grid of the WRF model. It reproduc
 
 ## What it shows
 
-- The eta levels, heights (`z`), layer thicknesses (`dz`) and the stretching factor `a = dz_k / dz_(k-1)` for every level.
-- Four charts: `dz` and `eta` by height, and `dz` and `|Δeta|` by level (grid point).
+- The η (eta) levels, heights (`z`), layer thicknesses (`Δz`) and the stretching factor `a = Δz_k / Δz_(k-1)`, for grid points (full levels, `ZNW`) and mass points (half levels, `ZNU`).
+- Four charts: `Δz` and `η` by height, and `Δz` and `|Δη|` by level (grid point).
 - The number of levels and complete layers below a height limit you choose (1000 m by default). Points below the limit are orange in the charts and in the table; the others are blue.
 - A ready-to-copy `&domains` namelist snippet with your values.
+- Optional time step analysis ("Advanced time step options"): the `dt ≤ 6·dx` rule with an editable coefficient, and the vertical CFL limit `w·dt/Δz_min ≤ w_crit_cfl`, where `w = W + U·dh/dx` (expected vertical wind plus terrain-forced flow). `w_crit_cfl` starts at 1.2, or 2.0 with `zadvect_implicit = 1` (IEVA), as in `run/README.namelist`. The suggested `time_step` goes into the namelist snippet.
 - The same errors `real.exe` would raise: stretching that does not reach the model top, or upper layers thicker than 1.5 × `max_dz`.
 
 The page opens with the WRF default namelist values: `e_vert = 45`, `p_top_requested = 5000`, `dzbot = 50`, `dzstretch_s = 1.3`, `dzstretch_u = 1.1`, `max_dz = 1000`.
@@ -66,5 +67,6 @@ Esta ferramenta reproduz a grade vertical que o `real.exe` gera com `auto_levels
 - Os pontos abaixo da altura-limite (padrão 1000 m) aparecem em laranja nos gráficos e na tabela. A página mostra quantos níveis e camadas completas ficam abaixo dela.
 - A página abre com os valores padrão do namelist do WRF.
 - O algoritmo é uma reconstrução da rotina do WRF v4.x e não foi comparado linha a linha com uma versão específica. Valide com `ncdump -v ZNW wrfinput_d01` antes de usar em produção.
+- Em "Advanced time step options", a página calcula o passo de tempo pela regra `dt ≤ 6·dx` (coeficiente ajustável) e pelo CFL vertical com o Δz mínimo, usando `w = W + U·dh/dx` e `w_crit_cfl` (1,2, ou 2,0 com `zadvect_implicit = 1`).
 - O Chart.js e os logos ficam na pasta `assets/`, então a página funciona sem internet (só as fontes vêm do Google Fonts).
 - O código usa a licença MIT. Os logos da UFSM e do GruMA não estão cobertos por ela.
