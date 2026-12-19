@@ -197,10 +197,10 @@ footer p{margin:0;max-width:80ch}
         <div class="stats" id="stats"></div>
         <div class="legend"><span><i style="background:var(--orange)"></i><span id="lg1"></span></span><span><i style="background:var(--blue)"></i><span id="lg2"></span></span></div>
         <div class="charts">
-          <div class="chart"><h3>Layer thickness (dz) by height</h3><div class="cv"><canvas id="c1" role="img" aria-label="dz versus height"></canvas></div></div>
-          <div class="chart"><h3>Eta by height</h3><div class="cv"><canvas id="c2" role="img" aria-label="eta versus height"></canvas></div></div>
-          <div class="chart"><h3>Layer thickness (dz) by level</h3><div class="cv"><canvas id="c3" role="img" aria-label="dz versus level"></canvas></div></div>
-          <div class="chart"><h3>Eta step (|&Delta;eta|) by level</h3><div class="cv"><canvas id="c4" role="img" aria-label="delta eta versus level"></canvas></div></div>
+          <div class="chart"><h3>Layer thickness (&Delta;z) by height</h3><div class="cv"><canvas id="c1" role="img" aria-label="Delta z versus height"></canvas></div></div>
+          <div class="chart"><h3>&eta; by height</h3><div class="cv"><canvas id="c2" role="img" aria-label="eta versus height"></canvas></div></div>
+          <div class="chart"><h3>Layer thickness (&Delta;z) by level</h3><div class="cv"><canvas id="c3" role="img" aria-label="Delta z versus level"></canvas></div></div>
+          <div class="chart"><h3>&eta; step (|&Delta;&eta;|) by level</h3><div class="cv"><canvas id="c4" role="img" aria-label="delta eta versus level"></canvas></div></div>
         </div>
 
         <section class="block" id="dtBlock" hidden>
@@ -222,7 +222,7 @@ footer p{margin:0;max-width:80ch}
           <h2>Levels</h2>
           <div class="tw"><table>
             <thead><tr><th rowspan="2">k</th><th colspan="4" class="gs">Grid points (full levels, ZNW)</th><th colspan="4" class="gs">Mass points (half levels, ZNU)</th></tr>
-            <tr><th class="gs">eta</th><th>z (m)</th><th>dz (m)</th><th>a = dz<sub>k</sub>/dz<sub>k-1</sub></th><th class="gs">eta</th><th>z (m)</th><th>dz (m)</th><th>a = dz<sub>k</sub>/dz<sub>k-1</sub></th></tr></thead>
+            <tr><th class="gs">&eta;</th><th>z (m)</th><th>&Delta;z (m)</th><th>a = &Delta;z<sub>k</sub>/&Delta;z<sub>k-1</sub></th><th class="gs">&eta;</th><th>z (m)</th><th>&Delta;z (m)</th><th>a = &Delta;z<sub>k</sub>/&Delta;z<sub>k-1</sub></th></tr></thead>
             <tbody id="tb"></tbody>
           </table></div>
         </section>
@@ -230,11 +230,11 @@ footer p{margin:0;max-width:80ch}
         <section class="block">
           <h2>How the levels are built</h2>
           <div class="notes">
-            <p>The first layer has thickness <code>dzbot</code>. Each next layer is <code>a</code> times thicker than the one below, where <code>a</code> falls from <code>dzstretch_s</code> to <code>dzstretch_u</code> as dz grows from 0 to <code>max_dz</code>/2.</p>
+            <p>The first layer has thickness <code>dzbot</code>. Each next layer is <code>a</code> times thicker than the one below, where <code>a</code> falls from <code>dzstretch_s</code> to <code>dzstretch_u</code> as &Delta;z grows from 0 to <code>max_dz</code>/2.</p>
             <p>When the layers that remain can reach the model top with a constant thickness smaller than the next stretched layer, the stretching stops and the rest are evenly spaced. real.exe aborts if that constant thickness exceeds 1.5 &times; <code>max_dz</code>.</p>
-            <p>Heights <em>z</em> come from an isothermal atmosphere at 290 K, <code>z = (R<sub>d</sub>T/g) ln(p<sub>0</sub>/p)</code>, and <code>eta = (p &minus; p_top)/(p<sub>0</sub> &minus; p_top)</code> with p<sub>0</sub> = 1000 hPa.</p>
-            <p>Grid points are the full levels (<code>ZNW</code>, where <em>w</em> lives). Mass points are the half levels between them (<code>ZNU</code>, where <em>T</em>, <em>p</em>, <em>u</em> and <em>v</em> live): eta<sub>k</sub> = (eta<sub>k</sub><sup>w</sup> + eta<sub>k+1</sub><sup>w</sup>)/2, so there is one mass point fewer than grid points. In the table, mass point k lies between grid points k and k+1; its height comes from the same isothermal atmosphere.</p>
-            <p>Time step (advanced options): the usual rule is <code>dt &le; 6 &middot; dx</code>, with dt in seconds and dx in km. The vertical Courant number is <code>w &middot; dt / dz<sub>min</sub></code>, where w is W plus the flow forced by the terrain, <code>U &middot; dh/dx</code> (dimensionless slope), and dz<sub>min</sub> is the thinnest layer of the grid. Its critical value is <code>w_crit_cfl</code> of <code>&amp;dynamics</code>, the vertical Courant number where WRF starts damping w: 1.2 by default, and about 2.0 with <code>zadvect_implicit = 1</code> (IEVA, the implicit-explicit vertical advection of WRF 4.3+), as in <code>run/README.namelist</code>. The suggested <code>time_step</code> is the smaller of the two limits, rounded down.</p>
+            <p>Heights <em>z</em> come from an isothermal atmosphere at 290 K, <code>z = (R<sub>d</sub>T/g) ln(p<sub>0</sub>/p)</code>, and <code>&eta; = (p &minus; p_top)/(p<sub>0</sub> &minus; p_top)</code> with p<sub>0</sub> = 1000 hPa.</p>
+            <p>Grid points are the full levels (<code>ZNW</code>, where <em>w</em> lives). Mass points are the half levels between them (<code>ZNU</code>, where <em>T</em>, <em>p</em>, <em>u</em> and <em>v</em> live): &eta;<sub>k</sub> = (&eta;<sub>k</sub><sup>w</sup> + &eta;<sub>k+1</sub><sup>w</sup>)/2, so there is one mass point fewer than grid points. In the table, mass point k lies between grid points k and k+1; its height comes from the same isothermal atmosphere.</p>
+            <p>Time step (advanced options): the usual rule is <code>dt &le; 6 &middot; dx</code>, with dt in seconds and dx in km. The vertical Courant number is <code>w &middot; dt / &Delta;z<sub>min</sub></code>, where w is W plus the flow forced by the terrain, <code>U &middot; dh/dx</code> (dimensionless slope), and &Delta;z<sub>min</sub> is the thinnest layer of the grid. Its critical value is <code>w_crit_cfl</code> of <code>&amp;dynamics</code>, the vertical Courant number where WRF starts damping w: 1.2 by default, and about 2.0 with <code>zadvect_implicit = 1</code> (IEVA, the implicit-explicit vertical advection of WRF 4.3+), as in <code>run/README.namelist</code>. The suggested <code>time_step</code> is the smaller of the two limits, rounded down.</p>
           </div>
         </section>
       </div>
@@ -316,7 +316,7 @@ function timeStep(dzMin) {
   const wT = t.uu * t.sl, w = t.ww + wT;
   const lim = [
     ["dt / dx rule", f(t.cf, 1) + " s/km \u00d7 " + f(t.dx / 1000, 2) + " km", t.cf * t.dx / 1000, null, null],
-    ["Vertical CFL", "w = W + U \u00b7 slope = " + f(t.ww, 2) + " + " + f(wT, 2) + " = " + f(w, 2) + " m/s, dz_min = " + f(dzMin, 1) + " m", w > 0 ? t.cv * dzMin / w : Infinity, dt => w * dt / dzMin, t.cv]
+    ["Vertical CFL", "w = W + U \u00b7 slope = " + f(t.ww, 2) + " + " + f(wT, 2) + " = " + f(w, 2) + " m/s, \u0394z_min = " + f(dzMin, 1) + " m", w > 0 ? t.cv * dzMin / w : Infinity, dt => w * dt / dzMin, t.cv]
   ];
   const dtMax = Math.min(...lim.map(l => l[2]));
   let dtUse, nl;
@@ -373,17 +373,17 @@ function render() {
   const lvl = k => k + 1;                                            // k = 0-based index of the level
   // 1) dz by height of the layer midpoint
   const mid = dz.map((_, i) => (z[i] + z[i + 1]) / 2);
-  chart("c1", dz.map((d, i) => ({x: d, y: mid[i] / 1000, k: i + 1})), mid.map(m => col(m < lim)), "dz (m)", "height (km)",
-        p => "Layer " + lvl(p.k - 1) + "-" + lvl(p.k) + ": dz = " + f(p.x, 1) + " m at " + f(p.y * 1000, 0) + " m", lim / 1000);
+  chart("c1", dz.map((d, i) => ({x: d, y: mid[i] / 1000, k: i + 1})), mid.map(m => col(m < lim)), "\u0394z (m)", "height (km)",
+        p => "Layer " + lvl(p.k - 1) + "-" + lvl(p.k) + ": \u0394z = " + f(p.x, 1) + " m at " + f(p.y * 1000, 0) + " m", lim / 1000);
   // 2) eta by height of the level
-  chart("c2", eta.map((e, i) => ({x: e, y: z[i] / 1000, k: i})), below.map(col), "eta", "height (km)",
-        p => "Level " + lvl(p.k) + ": eta = " + f(p.x, 4) + " at " + f(p.y * 1000, 0) + " m", lim / 1000);
+  chart("c2", eta.map((e, i) => ({x: e, y: z[i] / 1000, k: i})), below.map(col), "\u03b7", "height (km)",
+        p => "Level " + lvl(p.k) + ": \u03b7 = " + f(p.x, 4) + " at " + f(p.y * 1000, 0) + " m", lim / 1000);
   // 3) dz by level
-  chart("c3", dz.map((d, i) => ({x: i + 2, y: d, z: z[i + 1]})), z.slice(1).map(q => col(q < lim)), "level (grid point)", "dz (m)",
-        p => "Level " + p.x + " (" + f(p.z, 0) + " m): dz = " + f(p.y, 1) + " m");
+  chart("c3", dz.map((d, i) => ({x: i + 2, y: d, z: z[i + 1]})), z.slice(1).map(q => col(q < lim)), "level (grid point)", "\u0394z (m)",
+        p => "Level " + p.x + " (" + f(p.z, 0) + " m): \u0394z = " + f(p.y, 1) + " m");
   // 4) |delta eta| by level
-  chart("c4", dz.map((_, i) => ({x: i + 2, y: eta[i] - eta[i + 1], z: z[i + 1]})), z.slice(1).map(q => col(q < lim)), "level (grid point)", "|\u0394eta|",
-        p => "Level " + p.x + " (" + f(p.z, 0) + " m): |\u0394eta| = " + f(p.y, 5));
+  chart("c4", dz.map((_, i) => ({x: i + 2, y: eta[i] - eta[i + 1], z: z[i + 1]})), z.slice(1).map(q => col(q < lim)), "level (grid point)", "|\u0394\u03b7|",
+        p => "Level " + p.x + " (" + f(p.z, 0) + " m): |\u0394\u03b7| = " + f(p.y, 5));
 
   const dt = $("adv").checked ? timeStep(Math.min(...dz, ...dzM)) : null;
   $("nl").textContent = " &domains\n" + (dt ? dt.nl : "") + " e_vert           = " + v.n + ",\n p_top_requested  = " + v.pt + ",\n auto_levels_opt  = 2,\n dzbot            = " + v.db + ",\n dzstretch_s      = " + v.s + ",\n dzstretch_u      = " + v.u + ",\n max_dz           = " + v.mx + ",\n /" +
