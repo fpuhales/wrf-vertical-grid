@@ -74,8 +74,14 @@ h1{font:700 clamp(1.8rem,4vw,2.5rem)/1.12 var(--f-head);margin:0 0 8px;color:var
 .layout{display:grid;grid-template-columns:300px minmax(0,1fr);gap:22px;align-items:start;padding-block:18px 36px}
 @media(max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}}
 
-form.params{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:18px;position:sticky;top:calc(env(safe-area-inset-top,0px) + 12px)}
-@media(max-width:900px){form.params{position:static}}
+form.params{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:18px;position:sticky;top:calc(env(safe-area-inset-top,0px) + 12px);max-height:calc(100vh - 24px);overflow-y:auto}
+@media(max-width:900px){form.params{position:static;max-height:none}}
+.check{display:flex;gap:8px;align-items:flex-start;margin-top:16px;font-weight:700;font-size:.9rem;cursor:pointer}
+.check input{width:18px;height:18px;margin:2px 0 0;accent-color:var(--accent);flex:none}
+.sub{margin-top:14px;padding:12px 14px 14px;border:1px solid var(--line);border-radius:8px;background:var(--soft)}
+.sub h2{font-size:1rem}
+.sub input[type=number]{background:var(--panel)}
+.sub h3{font:700 .85rem var(--f-body);color:var(--mute);margin:14px 0 0}
 form.params h2{font:700 1.05rem var(--f-head);margin:0 0 2px}
 .hint{font-size:.82rem;color:var(--mute);margin:0 0 6px}
 .field{margin-top:12px}
@@ -125,6 +131,11 @@ tbody tr:nth-child(even){background:var(--soft)}
 td:first-child{border-left:4px solid transparent}
 tr.below td:first-child{border-left-color:var(--orange)}
 tr.below td:first-child,tr.below td:nth-child(3){font-weight:700}
+.tw.short{max-height:none}
+.tw.short td,.tw.short th{white-space:normal}
+td.over{font-weight:700;color:var(--warn)}
+td.ok{color:var(--accent);font-weight:700}
+#dtNote{margin:8px 0 0;font-size:.84rem;color:var(--mute)}
 .notes{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 18px 14px;color:var(--ink)}
 .notes p{margin:10px 0 0;max-width:80ch}
 .notes code{font:.86rem var(--f-mono);background:var(--soft);padding:1px 5px;border-radius:4px}
@@ -163,6 +174,20 @@ footer p{margin:0;max-width:80ch}
       <h2>Display</h2>
       <div class="field"><label for="zl">Height limit<span>m</span></label><input id="zl" type="number" step="100" min="0" inputmode="decimal"></div>
       <p class="hint" style="margin-top:6px">Levels below this height are drawn in orange and counted.</p>
+      <label class="check" for="adv"><input type="checkbox" id="adv">Advanced time step options</label>
+      <div class="sub" id="advBox" hidden>
+        <h2>Time step</h2>
+        <p class="hint">Limits for <code>time_step</code>. The critical Courant numbers start at the WRF defaults.</p>
+        <div class="field"><label for="dx"><code>dx</code><span>m</span></label><input id="dx" type="number" step="1000" min="1" inputmode="decimal"></div>
+        <div class="field"><label for="cf">dt / dx coefficient<span>s per km</span></label><input id="cf" type="number" step="0.5" min="0.5" inputmode="decimal"></div>
+        <h3>Expected maximum winds</h3>
+        <div class="field"><label for="uu">Horizontal wind U<span>m/s</span></label><input id="uu" type="number" step="5" min="0" inputmode="decimal"></div>
+        <div class="field"><label for="ww">Vertical wind W<span>m/s</span></label><input id="ww" type="number" step="1" min="0" inputmode="decimal"></div>
+        <div class="field"><label for="sl">Terrain slope<span>m per km</span></label><input id="sl" type="number" step="10" min="0" inputmode="decimal"></div>
+        <h3>Critical Courant numbers</h3>
+        <div class="field"><label for="ch">Horizontal<span>RK3, 5th order</span></label><input id="ch" type="number" step="0.01" min="0.01" inputmode="decimal"></div>
+        <div class="field"><label for="cv"><code>w_crit_cfl</code><span>vertical</span></label><input id="cv" type="number" step="0.01" min="0.01" inputmode="decimal"></div>
+      </div>
       <button type="button" class="btn line" id="reset">Reset to WRF defaults</button>
     </form>
 
@@ -177,6 +202,16 @@ footer p{margin:0;max-width:80ch}
           <div class="chart"><h3>Layer thickness (dz) by level</h3><div class="cv"><canvas id="c3" role="img" aria-label="dz versus level"></canvas></div></div>
           <div class="chart"><h3>Eta step (|&Delta;eta|) by level</h3><div class="cv"><canvas id="c4" role="img" aria-label="delta eta versus level"></canvas></div></div>
         </div>
+
+        <section class="block" id="dtBlock" hidden>
+          <h2>Time step</h2>
+          <div class="stats" id="dtStats"></div>
+          <div class="tw short" style="margin-top:12px"><table>
+            <thead><tr><th style="text-align:left">Limit</th><th>Inputs</th><th>Maximum dt (s)</th><th>Courant at time_step</th><th>Critical</th></tr></thead>
+            <tbody id="dtTb"></tbody>
+          </table></div>
+          <p id="dtNote"></p>
+        </section>
 
         <section class="block">
           <h2>Namelist</h2>
@@ -199,6 +234,7 @@ footer p{margin:0;max-width:80ch}
             <p>When the layers that remain can reach the model top with a constant thickness smaller than the next stretched layer, the stretching stops and the rest are evenly spaced. real.exe aborts if that constant thickness exceeds 1.5 &times; <code>max_dz</code>.</p>
             <p>Heights <em>z</em> come from an isothermal atmosphere at 290 K, <code>z = (R<sub>d</sub>T/g) ln(p<sub>0</sub>/p)</code>, and <code>eta = (p &minus; p_top)/(p<sub>0</sub> &minus; p_top)</code> with p<sub>0</sub> = 1000 hPa.</p>
             <p>Grid points are the full levels (<code>ZNW</code>, where <em>w</em> lives). Mass points are the half levels between them (<code>ZNU</code>, where <em>T</em>, <em>p</em>, <em>u</em> and <em>v</em> live): eta<sub>k</sub> = (eta<sub>k</sub><sup>w</sup> + eta<sub>k+1</sub><sup>w</sup>)/2, so there is one mass point fewer than grid points. In the table, mass point k lies between grid points k and k+1; its height comes from the same isothermal atmosphere.</p>
+            <p>Time step (advanced options): the usual rule is <code>dt &le; 6 &middot; dx</code>, with dt in seconds and dx in km. The horizontal Courant number is <code>U &middot; dt / dx</code>; its critical value 1.42 is the stability limit of the RK3 scheme with WRF's default 5th order horizontal advection (Wicker and Skamarock, 2002). The vertical Courant number is <code>w &middot; dt / dz<sub>min</sub></code>, where w is W plus the flow forced by the terrain, <code>U &middot; slope</code>, and dz<sub>min</sub> is the thinnest layer of the grid. Its critical value is the default <code>w_crit_cfl = 1.2</code> of <code>&amp;dynamics</code>, above which WRF starts damping w. The suggested <code>time_step</code> is the smallest of the three limits, rounded down.</p>
           </div>
         </section>
       </div>
@@ -216,8 +252,11 @@ const RD = 287, G = 9.81, P00 = 1e5;
 const ORANGE = "#F58634", BLUE = "#005C8B", LEAD = "#BEBEBE";
 const $ = id => document.getElementById(id);
 const IDS = ["n", "pt", "db", "s", "u", "mx", "zl"];
+const DT_IDS = ["dx", "cf", "uu", "ww", "sl", "ch", "cv"];
 // WRF default namelist (&domains) and the display limit
-const DEFAULTS = {n: 45, pt: 5000, db: 50, s: 1.3, u: 1.1, mx: 1000, zl: 1000};
+const DEFAULTS = {n: 45, pt: 5000, db: 50, s: 1.3, u: 1.1, mx: 1000, zl: 1000,
+  // time step: WRF default dx, the 6*dx rule, suggested maximum winds, WRF critical Courant numbers
+  dx: 30000, cf: 6, uu: 50, ww: 10, sl: 100, ch: 1.42, cv: 1.2};
 const f = (x, d) => x.toFixed(d);
 
 function buildLevels(n, ptop, mx, dzbot, s, u) {
@@ -260,6 +299,41 @@ function chart(id, pts, colors, xt, yt, tip, limitKm) {
     options: {animation: false, maintainAspectRatio: false, plugins: {legend: {display: false}, tooltip: {callbacks: {title: () => "", label: c => tip(c.raw)}}}, scales: {x: axis(xt), y: axis(yt)}},
     plugins: limitKm == null ? [] : [limitLine(limitKm)]
   }));
+}
+
+function timeStep(dzMin) {
+  const t = {}; let bad = false;
+  DT_IDS.forEach(i => { t[i] = parseFloat($(i).value); const b = !isFinite(t[i]) || t[i] < 0 || (["dx", "cf", "ch", "cv"].includes(i) && t[i] <= 0); $(i).classList.toggle("bad", b); bad = bad || b; });
+  $("dtBlock").hidden = false;
+  if (bad) {
+    $("dtStats").innerHTML = ""; $("dtTb").innerHTML = "";
+    $("dtNote").textContent = "Fill every time step field with a positive number (U, W and slope may be zero).";
+    return null;
+  }
+  const wT = t.uu * t.sl / 1000, w = t.ww + wT;
+  const lim = [
+    ["dt / dx rule", f(t.cf, 1) + " s/km \u00d7 " + f(t.dx / 1000, 2) + " km", t.cf * t.dx / 1000, null, null],
+    ["Horizontal CFL", "U = " + f(t.uu, 1) + " m/s, dx = " + f(t.dx, 0) + " m", t.uu > 0 ? t.ch * t.dx / t.uu : Infinity, dt => t.uu * dt / t.dx, t.ch],
+    ["Vertical CFL", "w = " + f(t.ww, 1) + " + " + f(wT, 2) + " (terrain) = " + f(w, 2) + " m/s, dz_min = " + f(dzMin, 1) + " m", w > 0 ? t.cv * dzMin / w : Infinity, dt => w * dt / dzMin, t.cv]
+  ];
+  const dtMax = Math.min(...lim.map(l => l[2]));
+  let dtUse, nl;
+  if (dtMax >= 1) { dtUse = Math.floor(dtMax); nl = " time_step        = " + dtUse + ",\n"; }
+  else { const num = Math.max(1, Math.floor(dtMax * 10)); dtUse = num / 10; nl = " time_step        = 0,\n time_step_fract_num = " + num + ",\n time_step_fract_den = 10,\n"; }
+  const which = lim.reduce((a, l) => l[2] < a[2] ? l : a)[0];
+  const fmt = x => isFinite(x) ? f(x, x < 10 ? 2 : 1) : "no limit";
+  $("dtStats").innerHTML = [
+    ["hot", (dtUse >= 1 ? dtUse : f(dtUse, 1)) + " s", "suggested time_step (" + which + ")"],
+    ["", fmt(lim[0][2]) + " s", "dt / dx rule"],
+    ["", fmt(lim[1][2]) + " s", "horizontal CFL limit"],
+    ["", fmt(lim[2][2]) + " s", "vertical CFL limit"]
+  ].map(a => '<div class="stat ' + a[0] + '"><b>' + a[1] + '</b><span>' + a[2] + '</span></div>').join("");
+  $("dtTb").innerHTML = lim.map(l => {
+    const c = l[3] ? l[3](dtUse) : null;
+    return '<tr><td style="text-align:left">' + l[0] + '</td><td>' + l[1] + '</td><td>' + fmt(l[2]) + '</td><td' + (c === null ? '>-' : (c > l[4] ? ' class="over">' : ' class="ok">') + f(c, 3)) + '</td><td>' + (l[4] === null ? "-" : f(l[4], 2)) + '</td></tr>';
+  }).join("");
+  $("dtNote").textContent = "Courant numbers are computed with the suggested time_step. The vertical limit uses the thinnest layer of the grid (full or half levels), the most demanding case. These are guidelines: WRF can still need a smaller time step in strong convection or steep terrain.";
+  return {nl, cv: t.cv};
 }
 
 function render() {
@@ -310,7 +384,9 @@ function render() {
   chart("c4", dz.map((_, i) => ({x: i + 2, y: eta[i] - eta[i + 1], z: z[i + 1]})), z.slice(1).map(q => col(q < lim)), "level (grid point)", "|\u0394eta|",
         p => "Level " + p.x + " (" + f(p.z, 0) + " m): |\u0394eta| = " + f(p.y, 5));
 
-  $("nl").textContent = " &domains\n e_vert           = " + v.n + ",\n p_top_requested  = " + v.pt + ",\n auto_levels_opt  = 2,\n dzbot            = " + v.db + ",\n dzstretch_s      = " + v.s + ",\n dzstretch_u      = " + v.u + ",\n max_dz           = " + v.mx + ",\n /";
+  const dt = $("adv").checked ? timeStep(Math.min(...dz, ...dzM)) : null;
+  $("nl").textContent = " &domains\n" + (dt ? dt.nl : "") + " e_vert           = " + v.n + ",\n p_top_requested  = " + v.pt + ",\n auto_levels_opt  = 2,\n dzbot            = " + v.db + ",\n dzstretch_s      = " + v.s + ",\n dzstretch_u      = " + v.u + ",\n max_dz           = " + v.mx + ",\n /" +
+    (dt && dt.cv !== null ? "\n\n &dynamics\n w_crit_cfl       = " + dt.cv + ",\n /" : "");
   const mass = k => k >= N - 1 ? '<td class="gs"></td><td></td><td></td><td></td>' :
     '<td class="gs">' + f(etaM[k], 5) + '</td><td' + (zM[k] < lim ? ' class="hot"' : '') + '>' + f(zM[k], 1) + '</td><td>' +
     (k ? f(dzM[k - 1], 1) : "-") + '</td><td>' + (k > 1 ? f(dzM[k - 1] / dzM[k - 2], 4) : "-") + '</td>';
@@ -319,8 +395,9 @@ function render() {
     (k ? f(dz[k - 1], 1) : "-") + '</td><td>' + (k > 1 ? f(dz[k - 1] / dz[k - 2], 4) : "-") + '</td>' + mass(k) + '</tr>').join("");
 }
 
-function setDefaults() { IDS.forEach(i => { $(i).value = DEFAULTS[i]; }); render(); }
-IDS.forEach(i => $(i).addEventListener("input", render));
+function setDefaults() { IDS.concat(DT_IDS).forEach(i => { $(i).value = DEFAULTS[i]; }); render(); }
+IDS.concat(DT_IDS).forEach(i => $(i).addEventListener("input", render));
+$("adv").addEventListener("change", () => { $("advBox").hidden = !$("adv").checked; if (!$("adv").checked) $("dtBlock").hidden = true; render(); });
 $("reset").addEventListener("click", setDefaults);
 $("copy").addEventListener("click", async () => {
   const b = $("copy"), text = $("nl").textContent;
