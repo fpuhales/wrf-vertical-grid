@@ -186,7 +186,8 @@ footer p{margin:0;max-width:80ch}
         <div class="field"><label for="sl">Terrain slope<span>m per km</span></label><input id="sl" type="number" step="10" min="0" inputmode="decimal"></div>
         <h3>Critical Courant numbers</h3>
         <div class="field"><label for="ch">Horizontal<span>RK3, 5th order</span></label><input id="ch" type="number" step="0.01" min="0.01" inputmode="decimal"></div>
-        <div class="field"><label for="cv"><code>w_crit_cfl</code><span>vertical</span></label><input id="cv" type="number" step="0.01" min="0.01" inputmode="decimal"></div>
+        <label class="check" for="iv"><input type="checkbox" id="iv"><span><code>zadvect_implicit</code> (IEVA)</span></label>
+        <div class="field"><label for="cv" id="cvLab">Vertical<span>w_beta, fixed in WRF</span></label><input id="cv" type="number" step="0.01" min="0.01" inputmode="decimal"></div>
       </div>
       <button type="button" class="btn line" id="reset">Reset to WRF defaults</button>
     </form>
@@ -234,7 +235,7 @@ footer p{margin:0;max-width:80ch}
             <p>When the layers that remain can reach the model top with a constant thickness smaller than the next stretched layer, the stretching stops and the rest are evenly spaced. real.exe aborts if that constant thickness exceeds 1.5 &times; <code>max_dz</code>.</p>
             <p>Heights <em>z</em> come from an isothermal atmosphere at 290 K, <code>z = (R<sub>d</sub>T/g) ln(p<sub>0</sub>/p)</code>, and <code>eta = (p &minus; p_top)/(p<sub>0</sub> &minus; p_top)</code> with p<sub>0</sub> = 1000 hPa.</p>
             <p>Grid points are the full levels (<code>ZNW</code>, where <em>w</em> lives). Mass points are the half levels between them (<code>ZNU</code>, where <em>T</em>, <em>p</em>, <em>u</em> and <em>v</em> live): eta<sub>k</sub> = (eta<sub>k</sub><sup>w</sup> + eta<sub>k+1</sub><sup>w</sup>)/2, so there is one mass point fewer than grid points. In the table, mass point k lies between grid points k and k+1; its height comes from the same isothermal atmosphere.</p>
-            <p>Time step (advanced options): the usual rule is <code>dt &le; 6 &middot; dx</code>, with dt in seconds and dx in km. The horizontal Courant number is <code>U &middot; dt / dx</code>; its critical value 1.42 is the stability limit of the RK3 scheme with WRF's default 5th order horizontal advection (Wicker and Skamarock, 2002). The vertical Courant number is <code>w &middot; dt / dz<sub>min</sub></code>, where w is W plus the flow forced by the terrain, <code>U &middot; slope</code>, and dz<sub>min</sub> is the thinnest layer of the grid. Its critical value is the default <code>w_crit_cfl = 1.2</code> of <code>&amp;dynamics</code>, above which WRF starts damping w. The suggested <code>time_step</code> is the smallest of the three limits, rounded down.</p>
+            <p>Time step (advanced options): the usual rule is <code>dt &le; 6 &middot; dx</code>, with dt in seconds and dx in km. The horizontal Courant number is <code>U &middot; dt / dx</code>; its critical value 1.42 is the stability limit of the RK3 scheme with WRF's default 5th order horizontal advection (Wicker and Skamarock, 2002). The vertical Courant number is <code>w &middot; dt / dz<sub>min</sub></code>, where w is W plus the flow forced by the terrain, <code>U &middot; slope</code>, and dz<sub>min</sub> is the thinnest layer of the grid. Its critical value is the Courant number where WRF starts damping w: without IEVA it is the constant <code>w_beta = 1.0</code> (<code>share/module_model_constants.F</code>), and <code>w_crit_cfl</code> is ignored; with <code>zadvect_implicit = 1</code> (IEVA, the implicit-explicit vertical advection of WRF 4.3+) it is the namelist value <code>w_crit_cfl</code>, typically 2.0 (<code>dyn_em/module_big_step_utilities_em.F</code>). The suggested <code>time_step</code> is the smallest of the three limits, rounded down.</p>
           </div>
         </section>
       </div>
@@ -256,7 +257,9 @@ const DT_IDS = ["dx", "cf", "uu", "ww", "sl", "ch", "cv"];
 // WRF default namelist (&domains) and the display limit
 const DEFAULTS = {n: 45, pt: 5000, db: 50, s: 1.3, u: 1.1, mx: 1000, zl: 1000,
   // time step: WRF default dx, the 6*dx rule, suggested maximum winds, WRF critical Courant numbers
-  dx: 30000, cf: 6, uu: 50, ww: 10, sl: 100, ch: 1.42, cv: 1.2};
+  dx: 30000, cf: 6, uu: 50, ww: 10, sl: 100, ch: 1.42, cv: 1.0};
+// vertical critical Courant number in WRF: w_beta = 1.0 without IEVA, w_crit_cfl ~ 2.0 with zadvect_implicit = 1
+const CV_DEFAULT = {off: 1.0, on: 2.0};
 const f = (x, d) => x.toFixed(d);
 
 function buildLevels(n, ptop, mx, dzbot, s, u) {
@@ -333,7 +336,7 @@ function timeStep(dzMin) {
     return '<tr><td style="text-align:left">' + l[0] + '</td><td>' + l[1] + '</td><td>' + fmt(l[2]) + '</td><td' + (c === null ? '>-' : (c > l[4] ? ' class="over">' : ' class="ok">') + f(c, 3)) + '</td><td>' + (l[4] === null ? "-" : f(l[4], 2)) + '</td></tr>';
   }).join("");
   $("dtNote").textContent = "Courant numbers are computed with the suggested time_step. The vertical limit uses the thinnest layer of the grid (full or half levels), the most demanding case. These are guidelines: WRF can still need a smaller time step in strong convection or steep terrain.";
-  return {nl, cv: t.cv};
+  return {nl, cv: $("iv").checked ? t.cv : null};
 }
 
 function render() {
@@ -386,7 +389,7 @@ function render() {
 
   const dt = $("adv").checked ? timeStep(Math.min(...dz, ...dzM)) : null;
   $("nl").textContent = " &domains\n" + (dt ? dt.nl : "") + " e_vert           = " + v.n + ",\n p_top_requested  = " + v.pt + ",\n auto_levels_opt  = 2,\n dzbot            = " + v.db + ",\n dzstretch_s      = " + v.s + ",\n dzstretch_u      = " + v.u + ",\n max_dz           = " + v.mx + ",\n /" +
-    (dt && dt.cv !== null ? "\n\n &dynamics\n w_crit_cfl       = " + dt.cv + ",\n /" : "");
+    (dt && dt.cv !== null ? "\n\n &dynamics\n zadvect_implicit = 1,\n w_crit_cfl       = " + dt.cv + ",\n /" : "");
   const mass = k => k >= N - 1 ? '<td class="gs"></td><td></td><td></td><td></td>' :
     '<td class="gs">' + f(etaM[k], 5) + '</td><td' + (zM[k] < lim ? ' class="hot"' : '') + '>' + f(zM[k], 1) + '</td><td>' +
     (k ? f(dzM[k - 1], 1) : "-") + '</td><td>' + (k > 1 ? f(dzM[k - 1] / dzM[k - 2], 4) : "-") + '</td>';
@@ -395,7 +398,13 @@ function render() {
     (k ? f(dz[k - 1], 1) : "-") + '</td><td>' + (k > 1 ? f(dz[k - 1] / dz[k - 2], 4) : "-") + '</td>' + mass(k) + '</tr>').join("");
 }
 
-function setDefaults() { IDS.concat(DT_IDS).forEach(i => { $(i).value = DEFAULTS[i]; }); render(); }
+function setIeva() {
+  const on = $("iv").checked;
+  $("cv").value = on ? CV_DEFAULT.on : CV_DEFAULT.off;
+  $("cvLab").innerHTML = on ? "<code>w_crit_cfl</code><span>vertical, IEVA</span>" : "Vertical<span>w_beta, fixed in WRF</span>";
+}
+function setDefaults() { IDS.concat(DT_IDS).forEach(i => { $(i).value = DEFAULTS[i]; }); $("iv").checked = false; setIeva(); render(); }
+$("iv").addEventListener("change", () => { setIeva(); render(); });
 IDS.concat(DT_IDS).forEach(i => $(i).addEventListener("input", render));
 $("adv").addEventListener("change", () => { $("advBox").hidden = !$("adv").checked; if (!$("adv").checked) $("dtBlock").hidden = true; render(); });
 $("reset").addEventListener("click", setDefaults);
