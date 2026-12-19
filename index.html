@@ -116,7 +116,11 @@ section.block h2{font:700 1.2rem var(--f-head);margin:0 0 8px}
 .tw{overflow:auto;max-height:460px;background:var(--panel);border:1px solid var(--line);border-radius:8px}
 table{border-collapse:collapse;width:100%;font-size:.88rem;font-variant-numeric:tabular-nums}
 th,td{padding:6px 12px;text-align:right;white-space:nowrap}
-th{position:sticky;top:0;background:var(--panel);border-bottom:2px solid var(--line);font-weight:700}
+thead{position:sticky;top:0;z-index:1}
+th{background:var(--panel);border-bottom:2px solid var(--line);font-weight:700}
+thead tr:first-child th{border-bottom:1px solid var(--line);text-align:center}
+.gs{border-left:1px solid var(--line)}
+td.hot{font-weight:700;color:var(--orange)}
 tbody tr:nth-child(even){background:var(--soft)}
 td:first-child{border-left:4px solid transparent}
 tr.below td:first-child{border-left-color:var(--orange)}
@@ -182,7 +186,8 @@ footer p{margin:0;max-width:80ch}
         <section class="block">
           <h2>Levels</h2>
           <div class="tw"><table>
-            <thead><tr><th>k</th><th>eta</th><th>z (m)</th><th>dz (m)</th><th>a = dz<sub>k</sub>/dz<sub>k-1</sub></th><th>z base state (m)</th></tr></thead>
+            <thead><tr><th rowspan="2">k</th><th colspan="4" class="gs">Grid points (full levels, ZNW)</th><th colspan="4" class="gs">Mass points (half levels, ZNU)</th></tr>
+            <tr><th class="gs">eta</th><th>z (m)</th><th>dz (m)</th><th>a = dz<sub>k</sub>/dz<sub>k-1</sub></th><th class="gs">eta</th><th>z (m)</th><th>dz (m)</th><th>a = dz<sub>k</sub>/dz<sub>k-1</sub></th></tr></thead>
             <tbody id="tb"></tbody>
           </table></div>
         </section>
@@ -192,7 +197,8 @@ footer p{margin:0;max-width:80ch}
           <div class="notes">
             <p>The first layer has thickness <code>dzbot</code>. Each next layer is <code>a</code> times thicker than the one below, where <code>a</code> falls from <code>dzstretch_s</code> to <code>dzstretch_u</code> as dz grows from 0 to <code>max_dz</code>/2.</p>
             <p>When the layers that remain can reach the model top with a constant thickness smaller than the next stretched layer, the stretching stops and the rest are evenly spaced. real.exe aborts if that constant thickness exceeds 1.5 &times; <code>max_dz</code>.</p>
-            <p>Heights <em>z</em> come from an isothermal atmosphere at 290 K, <code>z = (R<sub>d</sub>T/g) ln(p<sub>0</sub>/p)</code>, and <code>eta = (p &minus; p_top)/(p<sub>0</sub> &minus; p_top)</code> with p<sub>0</sub> = 1000 hPa. The last column shows heights in the WRF base state (T<sub>0</sub> = 290 K, lapse 50 K, isothermal 200 K), which are lower.</p>
+            <p>Heights <em>z</em> come from an isothermal atmosphere at 290 K, <code>z = (R<sub>d</sub>T/g) ln(p<sub>0</sub>/p)</code>, and <code>eta = (p &minus; p_top)/(p<sub>0</sub> &minus; p_top)</code> with p<sub>0</sub> = 1000 hPa.</p>
+            <p>Grid points are the full levels (<code>ZNW</code>, where <em>w</em> lives). Mass points are the half levels between them (<code>ZNU</code>, where <em>T</em>, <em>p</em>, <em>u</em> and <em>v</em> live): eta<sub>k</sub> = (eta<sub>k</sub><sup>w</sup> + eta<sub>k+1</sub><sup>w</sup>)/2, so there is one mass point fewer than grid points. In the table, mass point k lies between grid points k and k+1; its height comes from the same isothermal atmosphere.</p>
           </div>
         </section>
       </div>
@@ -236,16 +242,6 @@ function buildLevels(n, ptop, mx, dzbot, s, u) {
   return {eta, z};
 }
 
-function baseHeights(eta, ptop) {
-  const p = eta.map(e => e * (P00 - ptop) + ptop), z = [0];
-  for (let k = 1; k < p.length; k++) {
-    const pm = 0.5 * (p[k - 1] + p[k]);
-    const t = Math.max(200, 290 + 50 * Math.log(pm / P00));
-    z.push(z[k - 1] + RD * t / G * Math.log(p[k - 1] / p[k]));
-  }
-  return z;
-}
-
 let charts = [];
 function limitLine(limitKm) {
   return {id: "limit", afterDatasetsDraw(c) {
@@ -280,7 +276,11 @@ function render() {
   let r; try { r = buildLevels(v.n, v.pt, v.mx, v.db, v.s, v.u); } catch (e) { return fail(e.message); }
   err.style.display = "none"; out.style.display = "block";
 
-  const {eta, z} = r, zb = baseHeights(eta, v.pt), N = eta.length, lim = v.zl;
+  const {eta, z} = r, N = eta.length, lim = v.zl;
+  const H = RD * 290 / G;
+  const etaM = eta.slice(1).map((e, i) => (eta[i] + e) / 2);       // mass point k between grid points k and k+1
+  const zM = etaM.map(e => H * Math.log(P00 / (e * (P00 - v.pt) + v.pt)));
+  const dzM = zM.slice(1).map((q, i) => q - zM[i]);                 // dzM[k-1] = distance from mass point k to k+1
   const dz = z.slice(1).map((q, i) => q - z[i]);                    // dz[k-1] = layer below level k
   const below = z.map(q => q < lim), col = b => b ? ORANGE : BLUE;
   const nLev = below.filter(Boolean).length;
@@ -311,9 +311,12 @@ function render() {
         p => "Level " + p.x + " (" + f(p.z, 0) + " m): |\u0394eta| = " + f(p.y, 5));
 
   $("nl").textContent = " &domains\n e_vert           = " + v.n + ",\n p_top_requested  = " + v.pt + ",\n auto_levels_opt  = 2,\n dzbot            = " + v.db + ",\n dzstretch_s      = " + v.s + ",\n dzstretch_u      = " + v.u + ",\n max_dz           = " + v.mx + ",\n /";
+  const mass = k => k >= N - 1 ? '<td class="gs"></td><td></td><td></td><td></td>' :
+    '<td class="gs">' + f(etaM[k], 5) + '</td><td' + (zM[k] < lim ? ' class="hot"' : '') + '>' + f(zM[k], 1) + '</td><td>' +
+    (k ? f(dzM[k - 1], 1) : "-") + '</td><td>' + (k > 1 ? f(dzM[k - 1] / dzM[k - 2], 4) : "-") + '</td>';
   $("tb").innerHTML = eta.map((e, k) =>
-    '<tr' + (below[k] ? ' class="below"' : '') + '><td>' + (k + 1) + '</td><td>' + f(e, 5) + '</td><td>' + f(z[k], 1) + '</td><td>' +
-    (k ? f(dz[k - 1], 1) : "-") + '</td><td>' + (k > 1 ? f(dz[k - 1] / dz[k - 2], 4) : "-") + '</td><td>' + f(zb[k], 1) + '</td></tr>').join("");
+    '<tr' + (below[k] ? ' class="below"' : '') + '><td>' + (k + 1) + '</td><td class="gs">' + f(e, 5) + '</td><td>' + f(z[k], 1) + '</td><td>' +
+    (k ? f(dz[k - 1], 1) : "-") + '</td><td>' + (k > 1 ? f(dz[k - 1] / dz[k - 2], 4) : "-") + '</td>' + mass(k) + '</tr>').join("");
 }
 
 function setDefaults() { IDS.forEach(i => { $(i).value = DEFAULTS[i]; }); render(); }

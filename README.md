@@ -35,7 +35,7 @@ python3 -m http.server 8000   # then open http://localhost:8000
 3. When the remaining layers can reach the model top with a constant thickness smaller than the next stretched layer, the stretching stops and the rest are evenly spaced.
 4. Heights come from an isothermal atmosphere at 290 K, `z = (Rd·T/g)·ln(p0/p)`, and `eta = (p − p_top) / (p0 − p_top)` with `p0 = 1000 hPa`.
 
-The last column of the table also shows heights in the WRF base state (T0 = 290 K, lapse rate 50 K, isothermal 200 K), which are lower than the isothermal heights.
+The table lists both grid points (full levels, `ZNW`) and mass points (half levels, `ZNU`, the midpoints in eta between two full levels), each with its eta, height, `dz` and stretching factor `a`.
 
 ## Validation and limits
 
@@ -61,7 +61,7 @@ The code is released under the MIT License (see `LICENSE`). The UFSM and GruMA l
 
 ## Em português
 
-Esta ferramenta reproduz a grade vertical que o `real.exe` gera com `auto_levels_opt = 2`. Informe `e_vert`, `p_top_requested`, `dzbot`, `dzstretch_s`, `dzstretch_u` e `max_dz` no painel da esquerda e veja os níveis eta, as alturas, o `dz` de cada camada e o fator de esticamento `a`.
+Esta ferramenta reproduz a grade vertical que o `real.exe` gera com `auto_levels_opt = 2`. Informe `e_vert`, `p_top_requested`, `dzbot`, `dzstretch_s`, `dzstretch_u` e `max_dz` no painel da esquerda e veja os níveis eta, as alturas, o `dz` de cada camada e o fator de esticamento `a`, nos pontos de grade (`ZNW`) e nos pontos de massa (`ZNU`).
 
 - Os pontos abaixo da altura-limite (padrão 1000 m) aparecem em laranja nos gráficos e na tabela. A página mostra quantos níveis e camadas completas ficam abaixo dela.
 - A página abre com os valores padrão do namelist do WRF.
