@@ -295,6 +295,7 @@ function limitLine(limitKm) {
   }};
 }
 function chart(id, pts, colors, xt, yt, tip, limitKm) {
+  if (typeof Chart === "undefined") { $(id).parentNode.dataset.missing = "1"; return; }   // charts need assets/chart.umd.min.js; the rest of the page works without it
   const axis = t => ({title: {display: true, text: t, color: "#5A666D"}, ticks: {color: "#5A666D"}, grid: {color: "#E6E6E6"}, border: {color: LEAD}});
   charts.push(new Chart($(id), {
     type: "scatter",
